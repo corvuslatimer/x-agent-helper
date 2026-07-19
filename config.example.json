@@ -5,5 +5,8 @@
   "access_token_secret": "YOUR_ACCESS_TOKEN_SECRET_HERE",
   "rapidapi_key": "YOUR_RAPIDAPI_KEY_HERE",
   "rapidapi_host": "twitter241.p.rapidapi.com",
+  "x_search_backend": "rapidapi",
+  "xquik_api_key": "YOUR_XQUIK_API_KEY_HERE",
+  "xquik_base_url": "https://xquik.com/api/v1",
   "username": "YourTwitterUsername"
 }
