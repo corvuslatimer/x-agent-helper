@@ -30,7 +30,8 @@ def _read_json(path: Path) -> Dict[str, str]:
 
 def load_credentials() -> Dict[str, str]:
     data: Dict[str, str] = {}
-    for p in _PATHS:
+    # Apply lower-priority files first so the current path wins.
+    for p in reversed(_PATHS):
         data.update(_read_json(p))
 
     env_map = {
@@ -40,6 +41,9 @@ def load_credentials() -> Dict[str, str]:
         "access_token_secret": os.getenv("X_ACCESS_TOKEN_SECRET"),
         "rapidapi_key": os.getenv("RAPIDAPI_KEY"),
         "rapidapi_host": os.getenv("RAPIDAPI_HOST"),
+        "x_search_backend": os.getenv("X_SEARCH_BACKEND"),
+        "xquik_api_key": os.getenv("XQUIK_API_KEY"),
+        "xquik_base_url": os.getenv("XQUIK_BASE_URL"),
     }
 
     for k, v in env_map.items():
@@ -48,6 +52,8 @@ def load_credentials() -> Dict[str, str]:
 
     if not data.get("rapidapi_host"):
         data["rapidapi_host"] = "twitter241.p.rapidapi.com"
+    if not data.get("xquik_base_url"):
+        data["xquik_base_url"] = "https://xquik.com/api/v1"
 
     return data
 

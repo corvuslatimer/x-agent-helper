@@ -1,17 +1,85 @@
 #!/usr/bin/env python3
-"""Search X/Twitter using RapidAPI twitter241.
+"""Search X/Twitter using RapidAPI twitter241 or Xquik.
 
 Usage:
   python3 search_x.py <query> [--count N] [--type Top|Latest]
 """
 
 import argparse
+from urllib.parse import urljoin
+
 import requests
 from credentials import load_credentials, require_fields
 
 
+def _xquik_url(base_url: str, path: str) -> str:
+    return urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
+
+
+def _xquik_headers(creds):
+    return {"x-api-key": creds["xquik_api_key"]}
+
+
+def _normalize_xquik_tweet(tweet):
+    author = tweet.get("author") or {}
+    screen_name = author.get("username") or tweet.get("username") or "unknown"
+    tweet_id = str(tweet.get("id", ""))
+    return {
+        "id": tweet_id,
+        "author": screen_name,
+        "name": author.get("name") or screen_name,
+        "text": tweet.get("text", ""),
+        "likes": tweet.get("likeCount", tweet.get("likes", 0)) or 0,
+        "retweets": tweet.get("retweetCount", tweet.get("retweets", 0)) or 0,
+        "replies": tweet.get("replyCount", tweet.get("replies", 0)) or 0,
+        "url": f"https://x.com/{screen_name}/status/{tweet_id}",
+    }
+
+
+def _extract_xquik_tweets(data):
+    if isinstance(data, list):
+        return data
+    if not isinstance(data, dict):
+        return []
+    for key in ("tweets", "data", "results", "items"):
+        value = data.get(key)
+        if isinstance(value, list):
+            return value
+        if isinstance(value, dict):
+            nested = _extract_xquik_tweets(value)
+            if nested:
+                return nested
+    return []
+
+
+def search_tweets_xquik(query: str, count: int = 10, search_type: str = "Top"):
+    creds = load_credentials()
+    require_fields(
+        creds,
+        ["xquik_api_key", "xquik_base_url"],
+        hint="Set XQUIK_API_KEY and X_SEARCH_BACKEND=xquik in env or credentials.json",
+    )
+
+    url = _xquik_url(creds["xquik_base_url"], "/x/tweets/search")
+    params = {
+        "q": query,
+        "limit": count,
+        "queryType": "Latest" if search_type == "Latest" else "Top",
+    }
+
+    r = requests.get(url, headers=_xquik_headers(creds), params=params, timeout=30)
+    r.raise_for_status()
+    return [_normalize_xquik_tweet(tweet) for tweet in _extract_xquik_tweets(r.json())]
+
+
 def search_tweets(query: str, count: int = 10, search_type: str = "Top"):
     creds = load_credentials()
+    backend = (creds.get("x_search_backend") or "rapidapi").lower()
+    if backend == "xquik":
+        return search_tweets_xquik(query, count, search_type)
+    if backend != "rapidapi":
+        raise SystemExit("X_SEARCH_BACKEND must be rapidapi or xquik")
+
     require_fields(
         creds,
         ["rapidapi_key", "rapidapi_host"],
